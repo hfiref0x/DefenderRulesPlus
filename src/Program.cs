@@ -95,6 +95,140 @@ public static class DefenderRulesPlus
     }
 
     /// <summary>
+    /// Parses the raw command-line argument array into an <see cref="Options"/> instance.
+    /// </summary>
+    /// <param name="args"></param>
+    /// <param name="options"></param>
+    /// <returns></returns>
+    private static bool TryParseArguments(string[] args, out Options options)
+    {
+        List<string> positional = new();
+        options = new Options();
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+
+            if (arg.Equals("--quiet", StringComparison.OrdinalIgnoreCase))
+            {
+                options.Quiet = true;
+            }
+            else if (arg.Equals("--no-export", StringComparison.OrdinalIgnoreCase))
+            {
+                options.NoExport = true;
+            }
+            else if (arg.Equals("--stats-only", StringComparison.OrdinalIgnoreCase))
+            {
+                options.StatsOnly = true;
+                options.NoExport = true;
+            }
+            else if (arg.Equals("--html", StringComparison.OrdinalIgnoreCase))
+            {
+                options.Html = true;
+            }
+            else if (arg.Equals("--catalog", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 >= args.Length)
+                    return false;
+
+                options.CatalogPath = args[++i];
+            }
+            else if (arg.Equals("--threat", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 >= args.Length)
+                    return false;
+
+                options.ThreatFilter = args[++i];
+            }
+            else if (arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            else
+            {
+                positional.Add(arg);
+            }
+        }
+
+        if (positional.Count != 2)
+            return false;
+
+        options.FilePath = positional[0];
+        options.OutputDirectory = positional[1];
+        return true;
+    }
+
+    /// <summary>
+    /// Prints the command-line usage synopsis and illustrative examples to standard output.
+    /// </summary>
+    private static void PrintUsage()
+    {
+        Console.WriteLine("Usage:");
+        Console.WriteLine("  DRP <FilePath> <OutputDirectory> [--catalog <CatalogCsv>] [--threat <substring>] [--quiet] [--no-export] [--stats-only] [--html]");
+        Console.WriteLine();
+        Console.WriteLine("Examples:");
+        Console.WriteLine("  DRP mpavbase.extracted out");
+        Console.WriteLine("  DRP mpavbase.extracted out --catalog defender.csv");
+        Console.WriteLine("  DRP mpavbase.extracted out --threat Sirefef");
+        Console.WriteLine("  DRP mpavbase.extracted out --quiet --stats-only");
+        Console.WriteLine("  DRP mpavbase.extracted out --html");
+    }
+
+    /// <summary>
+    /// Increments the occurrence counter for an unrecognised signature type byte in the
+    /// provided <see cref="ParserStats"/> instance and increments the total unknown-bytes-
+    /// skipped counter by one.
+    /// </summary>
+    /// <param name="stats"></param>
+    /// <param name="signatureTypeValue"></param>
+    private static void TrackUnknown(ParserStats stats, byte signatureTypeValue)
+    {
+        if (!stats.UnknownSignatureTypes.TryAdd(signatureTypeValue, 1))
+            stats.UnknownSignatureTypes[signatureTypeValue]++;
+
+        stats.UnknownSignatureBytesSkipped++;
+    }
+
+    /// <summary>
+    /// Reads a 16-bit unsigned integer from <paramref name="data"/> at the given
+    /// <paramref name="offset"/> using little-endian byte order.
+    /// </summary>
+    /// <param name="data"></param>
+    /// <param name="offset"></param>
+    /// <returns></returns>
+    private static ushort ReadUInt16LE(byte[] data, int offset)
+    {
+        return (ushort)(data[offset] | (data[offset + 1] << 8));
+    }
+
+    /// <summary>
+    /// Reads a 32-bit unsigned integer from <paramref name="data"/> at the given
+    /// <paramref name="offset"/> using little-endian byte order.
+    /// </summary>
+    /// <param name="data"></param>
+    /// <param name="offset"></param>
+    /// <returns></returns>
+    private static uint ReadUInt32LE(byte[] data, int offset)
+    {
+        return (uint)(
+            data[offset] |
+            (data[offset + 1] << 8) |
+            (data[offset + 2] << 16) |
+            (data[offset + 3] << 24));
+    }
+
+    /// <summary>
+    /// Maps a raw signature type byte to its symbolic name string by indexing into the
+    /// pre-built <see cref="SignatureTypeNames"/> lookup table.
+    /// </summary>
+    /// <param name="signatureType"></param>
+    /// <returns></returns>
+    private static string GetSignatureTypeName(byte signatureType)
+    {
+        return SignatureTypeNames[signatureType];
+    }
+
+    /// <summary>
     /// Builds and returns the 256-element signature type name lookup table, indexed by
     /// raw byte value. 
     /// </summary>
