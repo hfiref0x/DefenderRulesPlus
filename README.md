@@ -1,66 +1,128 @@
-# DefenderRules
-Tool designed to parse and analyze Microsoft Defender AV signature definition files 
+# DefenderRulesPlus
+Tool designed to parse and analyze Microsoft Defender AV signature definition files.
 
-**This tool may generate per-threat .bin files derived from Microsoft Defender definition data.
-These files are intended for local research only and must not be published or redistributed (e.g., in issues, gists, or repositories).
-Do not attach .vdm, .extracted, or .bin artifacts to public resources.**
+**This tool may generate per-threat `.bin` files derived from Microsoft Defender definition data.  
+These files are intended for local research only and must not be published or redistributed (e.g. in issues, gists, or repositories).  
+Do not attach `.vdm`, `.extracted`, or `.bin` artifacts to public resources.**
 
-# Description
-DefenderRules is a tool designed to parse and analyze Microsoft Defender signature definition files (extracted from .vdm using tools like DefenderDecompress). It extracts metadata about threats, parses rule types, and generates:
+## Description
+DefenderRulesPlus parses Microsoft Defender signature definition files extracted from `.vdm` containers with [WDExtract](https://github.com/hfiref0x/WDExtract).
 
-A list of discovered threats
-Missing threat definitions
-Statistical breakdown of signature types
-Interactive charts for analysis
+The tool is focused on local analysis and reporting. It can:
 
-# Requirements
-.NET Core or .NET Framework (compatible with C# 8.0+)
+- parse threat entries directly from extracted Defender signature data
+- resolve threat names from embedded file metadata
+- optionally enrich threat names from a user-supplied catalog CSV
+- export per-threat binary chunks
+- generate CSV statistics
+- optionally generate HTML charts
+- filter output to a specific threat name substring
 
-Windows Defender installed
+Unlike the original implementation, the parser no longer depends on auto-generating `defender.csv` through PowerShell in order to function correctly. Embedded threat metadata in the parsed file is used as the primary source of truth, while an external catalog is optional enrichment only.
 
-PowerShell access (for retrieving threat catalog via Get-MpThreatCatalog)
+## Features
+- File-driven parsing of extracted Defender signature data
+- Optional threat catalog enrichment via `--catalog <CatalogCsv>`
+- Optional export filtering with `--threat <substring>`
+- Quieter execution with `--quiet`
+- Optional export suppression with `--no-export`
+- Statistics-only mode with `--stats-only`
+- Optional HTML chart generation with `--html`
+- Faster parsing through byte-array processing and static signature lookup
+- CSV and HTML reporting for signature type distribution
 
+## Requirements
+- .NET 10 SDK/runtime
+- Extracted Defender definition file produced from `.vdm`
+- No PowerShell or Windows Defender catalog export is required for normal operation
 
+## Preparing input data
+Use [WDExtract](https://github.com/hfiref0x/WDExtract) to unpack or decrypt the original Defender container before running DefenderRulesPlus.
 
-# Usage
-DefenderRules.exe <ExtractedFilePath> <OutputDirectory>
+Typical workflow:
 
-you can use RunMe2.bat (please config path and referement)
+```text
+wdextract mpasbase.vdm
+DefenderRulesPlus mpasbase.extracted ./output
+```
 
-# Example
-DefenderRules.exe mpasbase.vdm.decompressed ./output
+You can also merge base and delta definition files with WDExtract first, then analyze the merged result:
 
-This will:
+```text
+wdextract mpasbase.extracted mpasdlta.extracted -m -mc
+DefenderRulesPlus mpasbase.extracted.merged ./output
+```
 
-Load the defender.csv threat catalog (auto-downloads via PowerShell if missing)
+## Usage
+```text
+DefenderRulesPlus <FilePath> <OutputDirectory> [--catalog <CatalogCsv>] [--threat <substring>] [--quiet] [--no-export] [--stats-only] [--html]
+```
 
-Extract all threat entries from the Defender binary
+## Command line options
 
-Save binary rule data into individual files
+| Option | Description |
+| --- | --- |
+| `--catalog <CatalogCsv>` | Optional CSV file used to enrich threat names. |
+| `--threat <substring>` | Only include threats whose resolved name contains the specified substring, case-insensitive. |
+| `--quiet` | Reduce console output. |
+| `--no-export` | Do not write per-threat `.bin` files. |
+| `--stats-only` | Write reports/statistics only. Implies `--no-export`. |
+| `--html` | Generate HTML chart reports. |
 
-Output logs, statistics, and two HTML dashboards
+## Examples
+```text
+DefenderRulesPlus mpasbase.extracted ./output
+DefenderRulesPlus mpasbase.extracted ./output --catalog defender.csv
+DefenderRulesPlus mpasbase.extracted ./output --threat Wacatac
+DefenderRulesPlus mpasbase.extracted ./output --quiet --stats-only
+DefenderRulesPlus mpasbase.extracted ./output --html
+```
 
-Output:
+## Behavior
+This tool:
 
-| File Name                     | Description                                          |
-| ----------------------------- | ---------------------------------------------------- |
-| `output.txt`                  | List of all identified threat entries                |
-| `missing.txt`                 | Threats found in catalog but not in binary           |
-| `ThreatsStats.csv`            | Threat-by-threat signature type counts               |
-| `ThreatsGlobalStats.csv`      | Total signature type usage across all threats        |
-| `Top30GlobalStatsChart.html`  | Interactive bar chart of most common signature types |
-| `ThreatGroupStatsCharts.html` | Grouped charts by threat category                    |
-| `<ThreatName>.bin`            | Binary data for each threat rule                     |
+- parses threat data from the extracted Defender binary
+- uses embedded threat names found in the file
+- optionally enriches threat names from a supplied CSV catalog
+- exports matching threat chunks as `.bin` files unless export is disabled
+- writes logs and CSV statistics
+- optionally writes two HTML dashboards
 
+## Output
 
-# Disclaimer
-This tool is intended for educational and security analysis purposes only.
+| File Name | Description |
+| --- | --- |
+| `output.txt` | List of identified threat entries |
+| `missing.txt` | Threats present in the optional catalog but not found in the parsed file |
+| `ThreatsStats.csv` | Threat-by-threat signature type counts |
+| `ThreatsGlobalStats.csv` | Total signature type usage across filtered threats |
+| `Top30GlobalStatsChart.html` | Optional bar chart of the most common signature types |
+| `ThreatGroupStatsCharts.html` | Optional grouped charts by threat category |
+| `<ThreatName>.bin` | Binary data for each exported threat rule |
+
+## Notes
+- The parser operates on extracted Defender signature data, not directly on compressed `.vdm` containers.
+- Threat names embedded in the parsed file are preferred over external catalog data.
+- Catalog CSV input is optional and is used only for name enrichment and missing-entry reporting.
+- Filtering with `--threat` affects exports and generated reports.
+- Use WDExtract-generated `.extracted` or merged output as the preferred input format.
+
+## Related references and tools
+- [Original DefenderRules project](https://github.com/andreacristaldi/DefenderRules)
+- [WDExtract](https://github.com/hfiref0x/WDExtract)
+- [PowerShell unpack script for packed VDM containers](https://gist.github.com/mattifestation/3af5a472e11b7e135273e71cb5fed866)
+- [Windows Defender Emulator Tools](https://github.com/0xAlexei/WindowsDefenderTools)
+- [Porting Windows Dynamic Link Libraries to Linux](https://github.com/taviso/loadlibrary)
+- [MpEnum](https://github.com/hfiref0x/MpEnum)
+- [libmpclient](https://github.com/UldisRinkevichs/libmpclient)
+- [Windows Defender's VDM Format](https://github.com/commial/experiments/tree/master/windows-defender/VDM)
+
+## Disclaimer
+This tool is intended for educational and security analysis purposes only.  
 Improper use may violate Microsoft's license agreements. Use responsibly and only on systems you own or are authorized to analyze.
 
-# Author
-Project: Andrea Cristaldi <a href="https://www.linkedin.com/in/andreacristaldi/" target="blank_">Linkedin</a>, <a href="https://www.cybersec4.com" target="blank_">Cybersec4</a>
+## Author
+Project based on the [original DefenderRules](https://github.com/andreacristaldi/DefenderRules) by Andrea Cristaldi, with additional fixes, refactoring and feature extensions.
 
-# License
+## License
 This project is licensed under the MIT License.
-
-
