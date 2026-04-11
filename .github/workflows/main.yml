@@ -7,9 +7,6 @@ on:
     branches: [ "master" ]
   workflow_dispatch:
 
-env:
-  BUILD_CONFIGURATION: Release
-
 jobs:
   build:
     runs-on: windows-latest
@@ -25,21 +22,14 @@ jobs:
 
       - name: Publish DefenderRulesPlus
         working-directory: ./src
-        run: >
-          dotnet publish DefenderRulesPlus.csproj
-          -c ${{ env.BUILD_CONFIGURATION }}
-          -p:Platform=x64
-          -p:RuntimeIdentifier=win-x64
-          -p:SelfContained=false
-          -p:PublishSingleFile=true
-          -p:PublishReadyToRun=false
+        run: dotnet publish DefenderRulesPlus.csproj -p:PublishProfile=FolderProfile
 
       - name: Collect snapshot files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path Package\Application | Out-Null
 
-          $publishedExe = "src\bin\${{ env.BUILD_CONFIGURATION }}\net10.0-windows\publish\win-x64\DefenderRulesPlus.exe"
+          $publishedExe = "src\bin\Release\net10.0-windows\publish\win-x64\DefenderRulesPlus.exe"
 
           if (!(Test-Path $publishedExe)) {
             throw "DefenderRulesPlus.exe not found at $publishedExe"
