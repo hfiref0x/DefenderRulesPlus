@@ -1,0 +1,54 @@
+name: Build DefenderRulesPlus
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+  workflow_dispatch:
+
+env:
+  BUILD_CONFIGURATION: Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish DefenderRulesPlus
+        working-directory: ./src
+        run: >
+          dotnet publish DefenderRulesPlus.csproj
+          -c ${{ env.BUILD_CONFIGURATION }}
+          -p:Platform=x64
+          -p:RuntimeIdentifier=win-x64
+          -p:SelfContained=false
+          -p:PublishSingleFile=true
+          -p:PublishReadyToRun=false
+
+      - name: Collect snapshot files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path Package\Application | Out-Null
+
+          $publishedExe = "src\bin\${{ env.BUILD_CONFIGURATION }}\net10.0-windows\publish\win-x64\DefenderRulesPlus.exe"
+
+          if (!(Test-Path $publishedExe)) {
+            throw "DefenderRulesPlus.exe not found at $publishedExe"
+          }
+
+          Copy-Item $publishedExe "Package\Application\DefenderRulesPlus.exe" -Force
+
+      - name: Upload DefenderRulesPlus snapshot
+        uses: actions/upload-artifact@v6
+        with:
+          name: defenderrulesplus_snapshot.zip
+          path: Package\Application\*
